@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GoldVault — Manajemen Aset & Jual Beli Emas</title>
+  <meta name="theme-color" content="#0f172a" />
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- HTML5 QRCode Scanner -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <style>
+    body { -webkit-tap-highlight-color: transparent; }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 pb-24 font-sans">
+
+  <!-- HEADER -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-400">
+          <i data-lucide="coins" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-base leading-tight tracking-wide">GoldVault</h1>
+          <p class="text-[11px] text-slate-400">Aset & Jual Beli Emas</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="togglePrivacy()" id="btnPrivacy" title="Mode Privasi"
+          class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+          <i data-lucide="eye" class="w-4 h-4"></i>
+        </button>
+        <button onclick="loadData()" id="btnRefresh" title="Muat Ulang Data"
+          class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="max-w-3xl mx-auto px-4 pt-4">
+
+    <!-- LOADING OVERLAY -->
+    <div id="loadingBar" class="hidden mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
+      <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
+      <span id="loadingText">Menyinkronkan data dengan Google Sheets...</span>
+    </div>
+
+    <!-- ==================== TAB 1: DASHBOARD & STOK ==================== -->
+    <section id="tab-stok" class="tab-section space-y-4">
+      
+      <!-- Summary Card -->
+      <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 rounded-2xl p-5 text-white shadow-lg border border-slate-700">
+        <div class="flex justify-between items-start mb-3">
+          <div>
+            <p class="text-xs text-slate-400 uppercase tracking-wider">Estimasi Nilai Aset (Buyback)</p>
+            <h2 id="sumNilaiBuyback" class="text-2xl sm:text-3xl font-bold text-amber-400 mt-0.5">Rp 0</h2>
+            <p class="text-xs text-slate-400 mt-1">
+              Nilai Jual Pasar: <span id="sumNilaiJual" class="text-slate-200 font-medium">Rp 0</span>
+            </p>
+          </div>
+          <div class="text-right">
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-semibold">
+              <span id="sumGram">0</span> gr
+            </span>
+            <p class="text-[11px] text-slate-400 mt-1"><span id="sumKeping">0</span> keping tersedia</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 pt-3 border-t border-slate-700/80 text-xs">
+          <div>
+            <p class="text-slate-400 text-[11px]">Total Modal</p>
+            <p id="sumModal" class="font-semibold text-slate-100 mt-0.5">Rp 0</p>
+          </div>
+          <div>
+            <p class="text-slate-400 text-[11px]">Potensi Laba</p>
+            <p id="sumUnrealized" class="font-semibold text-emerald-400 mt-0.5">Rp 0</p>
+          </div>
+          <div>
+            <p class="text-slate-400 text-[11px]">Laba Terealisasi</p>
+            <p id="sumRealized" class="font-semibold text-sky-400 mt-0.5">Rp 0</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter & Actions -->
+      <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 space-y-2.5">
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+            <input type="text" id="searchStok" oninput="renderInventaris()" placeholder="Cari merk, nomor seri, tahun..."
+              class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <button onclick="copyKatalogWA()" title="Salin Daftar Stok untuk WhatsApp"
+            class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 transition">
+            <i data-lucide="share-2" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Katalog WA</span>
+          </button>
+        </div>
+
+        <div class="flex gap-2 overflow-x-auto hide-scrollbar text-xs">
+          <select id="filterStatus" onchange="renderInventaris()" class="px-2.5 py-1.5 bg-slate-100 rounded-lg border-0 font-medium text-slate-700">
+            <option value="TERSEDIA">Status: Tersedia</option>
+            <option value="TERJUAL">Status: Terjual</option>
+            <option value="SEMUA">Status: Semua</option>
+          </select>
+          <select id="filterKategori" onchange="renderInventaris()" class="px-2.5 py-1.5 bg-slate-100 rounded-lg border-0 font-medium text-slate-700">
+            <option value="SEMUA">Kategori: Semua</option>
+            <option value="Tabungan">Tabungan</option>
+            <option value="Stok Dagang">Stok Dagang</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- List Inventaris -->
+      <div id="listInventaris" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== TAB 2: TAMBAH EMAS ==================== -->
+    <section id="tab-tambah" class="tab-section hidden">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <h2 class="font-bold text-lg text-slate-800 mb-4 flex items-center gap-2">
+          <i data-lucide="plus-circle" class="w-5 h-5 text-amber-500"></i>
+          Catat Pembelian / Tambah Emas
+        </h2>
+
+        <form id="formTambah" onsubmit="submitTambahEmas(event)" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+              <select id="inKategori" class="w-full p-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg">
+                <option value="Tabungan">Tabungan (Aset)</option>
+                <option value="Stok Dagang">Stok Dagang</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Beli</label>
+              <input type="date" id="inTglBeli" required class="w-full p-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Merk Emas *</label>
+              <input type="text" id="inMerk" list="merkList" required placeholder="Misal: ANTAM"
+                class="w-full p-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg uppercase" />
+              <datalist id="merkList">
+                <option value="ANTAM">
+                <option value="UBS">
+                <option value="GALERI 24">
+                <option value="LOTUS ARCHI">
+                <option value="HARTADINATA">
+                <option value="MINIGOLD">
+              </datalist>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Berat / Gramasi (gr) *</label>
+              <input type="number" step="0.001" id="inGramasi" required placeholder="Contoh: 1 atau 0.5"
+                class="w-full p-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg" />
+            </div>
+          </div>
+
+          <!-- Nomor Seri + Scan Kamera -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nomor Seri</label>
+            <div class="flex gap-2">
+              <input type="text" id="inNomorSeri" placeholder="Ketik atau scan barcode/QR..."
+                class="flex-1 p-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg uppercase" />
+              <button type="button" onclick="openScanner('inNomorSeri')"
+                class="px-3.5 py-2.5 bg-slate-900 hover:bg-slate-800 text-amber-400 rounded-lg text-xs font-semibold flex items-center gap-1.5 shrink-0">
+                <i data-lucide="scan-line" class="w-4 h-4"></i> Scan
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Harga Beli (Rp) *</label>
+              <input type="number" id="inHargaBeli" required placeholder="Contoh: 1550000"
+                class="w-full p-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Tahun Cetak / Seri</label>
+              <input type="text" id="inTahunCetak" placeholder="Misal: 2026 / CertiCard"
+                class="w-full p-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Kondisi Kemasan</label>
+              <select id="inKondisi" class="w-full p-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg">
+                <option value="Mulus">Mulus / Segel Utuh</option>
+                <option value="Kemasan Lecet">Kemasan Lecet</option>
+                <option value="Tanpa Sertifikat">Tanpa Sertifikat</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Beli Dari / Sumber</label>
+              <input type="text" id="inSumberBeli" placeholder="Butik / Toko / Perorangan"
+                class="w-full p-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg" />
+            </div>
+          </div>
+
+          <!-- Upload Foto -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="p-3 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-center">
+              <label class="cursor-pointer block">
+                <i data-lucide="camera" class="w-5 h-5 mx-auto text-slate-500 mb-1"></i>
+                <span class="text-xs font-medium text-slate-700 block">Foto Emas</span>
+                <input type="file" accept="image/*" capture="environment" onchange="handleImageUpload(event, 'emas')" class="hidden" />
+              </label>
+              <img id="previewEmas" class="hidden mt-2 w-full h-24 object-cover rounded-lg border" />
+            </div>
+
+            <div class="p-3 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-center">
+              <label class="cursor-pointer block">
+                <i data-lucide="receipt" class="w-5 h-5 mx-auto text-slate-500 mb-1"></i>
+                <span class="text-xs font-medium text-slate-700 block">Foto Nota</span>
+                <input type="file" accept="image/*" capture="environment" onchange="handleImageUpload(event, 'nota')" class="hidden" />
+              </label>
+              <img id="previewNota" class="hidden mt-2 w-full h-24 object-cover rounded-lg border" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Catatan Tambahan</label>
+            <textarea id="inCatatan" rows="2" placeholder="Opsional..."
+              class="w-full p-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg"></textarea>
+          </div>
+
+          <button type="submit" id="btnSubmitTambah"
+            class="w-full py-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+            <i data-lucide="save" class="w-4 h-4"></i> Simpan ke Inventaris
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: MASTER HARGA ==================== -->
+    <section id="tab-harga" class="tab-section hidden space-y-4">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <h2 class="font-bold text-lg text-slate-800 mb-1 flex items-center gap-2">
+          <i data-lucide="trending-up" class="w-5 h-5 text-emerald-600"></i>
+          Update Master Harga
+        </h2>
+        <p class="text-xs text-slate-500 mb-4">Valuasi Rupiah pada dashboard otomatis mengikuti kombinasi Merk + Gramasi di bawah ini.</p>
+
+        <form id="formHarga" onsubmit="submitHarga(event)" class="space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Merk *</label>
+              <input type="text" id="hMerk" list="merkList" required placeholder="ANTAM"
+                class="w-full p-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg uppercase" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Gramasi (gr) *</label>
+              <input type="number" step="0.001" id="hGramasi" required placeholder="1"
+                class="w-full p-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Harga Buyback Resmi (Rp) *</label>
+              <input type="number" id="hBuyback" required placeholder="1480000"
+                class="w-full p-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Harga Jual Pasar (Rp) *</label>
+              <input type="number" id="hJualPasar" required placeholder="1600000"
+                class="w-full p-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg" />
+            </div>
+          </div>
+
+          <button type="submit" id="btnSubmitHarga"
+            class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl text-sm transition">
+            Simpan / Perbarui Harga
+          </button>
+        </form>
+      </div>
+
+      <div id="listHarga" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ==================== TAB 4: JURNAL TRANSAKSI ==================== -->
+    <section id="tab-jurnal" class="tab-section hidden space-y-4">
+      <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex gap-2">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+          <input type="text" id="searchJurnal" oninput="renderJurnal()" placeholder="Lacak Nomor Seri / Nama Pembeli..."
+            class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+        <button onclick="openScanner('searchJurnal')" title="Scan Nomor Seri untuk Cek Riwayat"
+          class="px-3 py-2 bg-slate-900 text-amber-400 rounded-lg text-xs font-medium flex items-center gap-1">
+          <i data-lucide="scan-line" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div id="listJurnal" class="space-y-3"></div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 shadow-lg">
+    <div class="max-w-3xl mx-auto grid grid-cols-4 text-[11px] font-medium">
+      <button onclick="switchTab('stok')" class="nav-btn py-2.5 flex flex-col items-center gap-1 text-amber-600" data-tab="stok">
+        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+        <span>Stok</span>
+      </button>
+      <button onclick="switchTab('tambah')" class="nav-btn py-2.5 flex flex-col items-center gap-1 text-slate-500" data-tab="tambah">
+        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+        <span>Tambah</span>
+      </button>
+      <button onclick="switchTab('harga')" class="nav-btn py-2.5 flex flex-col items-center gap-1 text-slate-500" data-tab="harga">
+        <i data-lucide="tag" class="w-5 h-5"></i>
+        <span>Harga</span>
+      </button>
+      <button onclick="switchTab('jurnal')" class="nav-btn py-2.5 flex flex-col items-center gap-1 text-slate-500" data-tab="jurnal">
+        <i data-lucide="book-open" class="w-5 h-5"></i>
+        <span>Jurnal</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODAL JUAL EMAS (KALKULATOR MARGIN) ==================== -->
+  <div id="modalJual" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl p-5 shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="font-bold text-base text-slate-800">Jual Emas & Simulasi Margin</h3>
+        <button onclick="closeModal('modalJual')" class="p-1 text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Info Patokan Harga -->
+      <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 mb-4 text-xs space-y-1.5">
+        <div class="flex justify-between font-bold text-slate-800 text-sm">
+          <span id="jualJudulItem">-</span>
+          <span id="jualSeriItem" class="font-mono text-xs text-slate-500">-</span>
+        </div>
+        <div class="flex justify-between text-slate-600 pt-1 border-t border-slate-200">
+          <span>Harga Beli (Modal):</span>
+          <span id="jualModalRef" class="font-bold text-slate-900">Rp 0</span>
+        </div>
+        <div class="flex justify-between text-slate-600">
+          <span>Ref. Buyback Resmi:</span>
+          <span id="jualBuybackRef" class="font-medium text-slate-700">Rp 0</span>
+        </div>
+        <div class="flex justify-between text-slate-600">
+          <span>Ref. Harga Jual Pasar:</span>
+          <span id="jualPasarRef" class="font-medium text-emerald-700">Rp 0</span>
+        </div>
+      </div>
+
+      <form id="formJual" onsubmit="submitJual(event)" class="space-y-3">
+        <input type="hidden" id="jualIdItem" />
+        <input type="hidden" id="jualModalNum" />
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Harga Jual Deal (Rp) *</label>
+          <input type="number" id="jualHargaInput" required oninput="hitungMarginJual()"
+            class="w-full p-2.5 text-base font-bold bg-amber-50 border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          <div id="marginPreview" class="mt-1.5 text-xs font-semibold text-slate-600"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Jual</label>
+            <input type="date" id="jualTgl" required class="w-full p-2 text-sm bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Metode Bayar</label>
+            <select id="jualMetode" class="w-full p-2 text-sm bg-slate-50 border border-slate-200 rounded-lg">
+              <option value="Transfer">Transfer</option>
+              <option value="Tunai">Tunai</option>
+              <option value="QRIS">QRIS</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Pembeli / Toko</label>
+          <input type="text" id="jualPembeli" placeholder="Opsional"
+            class="w-full p-2 text-sm bg-slate-50 border border-slate-200 rounded-lg" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Catatan</label>
+          <input type="text" id="jualCatatan" placeholder="Opsional"
+            class="w-full p-2 text-sm bg-slate-50 border border-slate-200 rounded-lg" />
+        </div>
+
+        <button type="submit" id="btnSubmitJual"
+          class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-sm transition">
+          Konfirmasi Penjualan
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL SCANNER KAMERA ==================== -->
+  <div id="modalScanner" class="fixed inset-0 z-50 hidden bg-slate-900/80 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-4 shadow-xl">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="font-bold text-sm text-slate-800">Scan Barcode / QR Nomor Seri</h3>
+        <button onclick="closeScanner()" class="p-1 text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="qr-reader" class="w-full rounded-xl overflow-hidden bg-black"></div>
+      <p class="text-[11px] text-slate-500 text-center mt-2">Arahkan kamera ke barcode atau QR pada kemasan emas.</p>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL PREVIEW FOTO ==================== -->
+  <div id="modalFoto" onclick="closeModal('modalFoto')" class="fixed inset-0 z-50 hidden bg-black/85 flex items-center justify-center p-4">
+    <img id="modalFotoImg" class="max-w-full max-h-[85vh] rounded-xl shadow-2xl" />
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg"></div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbyW2LcTtAGzWnFqZdZY_sM7CS0hAivZ2OLguHGHcUzpSVKDLbn2Cjmo56F4W1oaf_0cog/exec';
+
+    let appData = { summary: {}, inventaris: [], masterHarga: [], jurnal: [] };
+    let isPrivacyMode = false;
+    let fotoEmasBase64 = '';
+    let fotoNotaBase64 = '';
+    let html5QrCode = null;
+    let scannerTargetId = '';
+
+    // Init
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('inTglBeli').value = today;
+      document.getElementById('jualTgl').value = today;
+      loadData();
+    });
+
+    // ==================== API HELPER ====================
+    async function callApi(action, data = {}) {
+      setLoading(true);
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action, data })
+        });
+        const json = await res.json();
+        if (json.status !== 'success') throw new Error(json.message || 'Terjadi kesalahan.');
+        return json.data;
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function loadData() {
+      try {
+        appData = await callApi('getAllData');
+        renderSummary();
+        renderInventaris();
+        renderHarga();
+        renderJurnal();
+      } catch (err) {
+        showToast('Gagal memuat data: ' + err.message, true);
+      }
+    }
+
+    // ==================== RENDER FUNCTIONS ====================
+    function renderSummary() {
+      const s = appData.summary || {};
+      document.getElementById('sumGram').textContent = s.totalGramTersedia || 0;
+      document.getElementById('sumKeping').textContent = s.totalKepingTersedia || 0;
+      document.getElementById('sumNilaiBuyback').textContent = fmtRp(s.estimasiNilaiBuyback);
+      document.getElementById('sumNilaiJual').textContent = fmtRp(s.estimasiNilaiJualPasar);
+      document.getElementById('sumModal').textContent = fmtRp(s.totalModalTersedia);
+      
+      const unrealEl = document.getElementById('sumUnrealized');
+      unrealEl.textContent = fmtRp(s.unrealizedProfitBuyback, true);
+      unrealEl.className = 'font-semibold mt-0.5 ' + ((s.unrealizedProfitBuyback || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400');
+
+      const realEl = document.getElementById('sumRealized');
+      realEl.textContent = fmtRp(s.realizedProfit, true);
+      realEl.className = 'font-semibold mt-0.5 ' + ((s.realizedProfit || 0) >= 0 ? 'text-sky-400' : 'text-rose-400');
+    }
+
+    function renderInventaris() {
+      const q = (document.getElementById('searchStok').value || '').toLowerCase();
+      const statusFilter = document.getElementById('filterStatus').value;
+      const katFilter = document.getElementById('filterKategori').value;
+
+      const filtered = (appData.inventaris || []).filter(item => {
+        if (statusFilter !== 'SEMUA' && item.Status !== statusFilter) return false;
+        if (katFilter !== 'SEMUA' && item.Kategori !== katFilter) return false;
+        if (q) {
+          const hay = `${item.Merk} ${item.Nomor_Seri} ${item.Tahun_Cetak} ${item.Gramasi}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const container = document.getElementById('listInventaris');
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm">Belum ada data emas yang sesuai filter.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const isTersedia = item.Status === 'TERSEDIA';
+        const badgeStatus = isTersedia
+          ? `<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-700">TERSEDIA</span>`
+          : `<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-200 text-slate-600">TERJUAL</span>`;
+        const badgeKat = item.Kategori === 'Stok Dagang'
+          ? `<span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-amber-100 text-amber-800">Stok Dagang</span>`
+          : `<span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-blue-100 text-blue-800">Tabungan</span>`;
+
+        const labaBuyback = item.Estimasi_Laba_Buyback || 0;
+        const labaColor = labaBuyback >= 0 ? 'text-emerald-600' : 'text-rose-600';
+
+        return `
+          <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+            <div class="flex justify-between items-start gap-3">
+              <div class="flex gap-3">
+                ${item.URL_Foto_Emas
+                  ? `<img src="${item.URL_Foto_Emas}" onclick="openFoto('${item.URL_Foto_Emas}')" class="w-14 h-14 rounded-lg object-cover border cursor-pointer shrink-0 bg-slate-100" />`
+                  : `<div class="w-14 h-14 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-500 shrink-0"><i data-lucide="coins" class="w-6 h-6"></i></div>`
+                }
+                <div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <h3 class="font-bold text-slate-900 text-sm">${item.Merk} ${item.Gramasi} gr</h3>
+                    ${badgeStatus} ${badgeKat}
+                  </div>
+                  <p class="text-xs text-slate-500 font-mono mt-0.5">SN: ${item.Nomor_Seri || '-'}</p>
+                  <p class="text-[11px] text-slate-400 mt-0.5">
+                    Cetak: ${item.Tahun_Cetak || '-'} • ${item.Kondisi_Kemasan || 'Mulus'} • Beli: ${item.Tgl_Beli || '-'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-100 text-xs">
+              <div>
+                <p class="text-[10px] text-slate-400">Harga Beli</p>
+                <p class="font-semibold text-slate-700">${fmtRp(item.Harga_Beli)}</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-slate-400">Buyback Kini</p>
+                <p class="font-semibold text-slate-800">${item.Harga_Buyback_Saat_Ini > 0 ? fmtRp(item.Harga_Buyback_Saat_Ini) : '<span class="text-slate-400 font-normal">Belum diset</span>'}</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-slate-400">Potensi Laba</p>
+                <p class="font-semibold ${labaColor}">${item.Harga_Buyback_Saat_Ini > 0 ? fmtRp(labaBuyback, true) : '-'}</p>
+              </div>
+            </div>
+
+            <div class="flex justify-end gap-2 mt-3 pt-2 border-t border-slate-100">
+              ${item.URL_Foto_Nota ? `<button onclick="openFoto('${item.URL_Foto_Nota}')" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Lihat Nota</button>` : ''}
+              ${isTersedia ? `<button onclick="openModalJual('${item.ID_Item}')" class="px-3.5 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg flex items-center gap-1"><i data-lucide="banknote" class="w-3.5 h-3.5"></i> Jual</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function renderHarga() {
+      const container = document.getElementById('listHarga');
+      const list = appData.masterHarga || [];
+      if (list.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm">Belum ada master harga. Tambahkan di atas agar valuasi otomatis berjalan.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(h => `
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center justify-between shadow-sm">
+          <div>
+            <p class="font-bold text-sm text-slate-800">${h.Merk} — ${h.Gramasi} gr</p>
+            <div class="text-xs text-slate-500 mt-1 flex gap-3">
+              <span>Buyback: <strong class="text-slate-800">${fmtRp(h.Harga_Buyback_Resmi)}</strong></span>
+              <span>Jual: <strong class="text-emerald-700">${fmtRp(h.Harga_Jual_Pasar)}</strong></span>
+            </div>
+            <p class="text-[10px] text-slate-400 mt-0.5">Update: ${h.Tgl_Update || '-'}</p>
+          </div>
+          <button onclick="fillFormHarga('${h.Merk}', '${h.Gramasi}', '${h.Harga_Buyback_Resmi}', '${h.Harga_Jual_Pasar}')"
+            class="p-2 text-slate-500 hover:text-amber-600 bg-slate-50 rounded-lg">
+            <i data-lucide="pencil" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function renderJurnal() {
+      const q = (document.getElementById('searchJurnal').value || '').toLowerCase();
+      const filtered = (appData.jurnal || []).filter(j => {
+        if (!q) return true;
+        return `${j.Merk} ${j.Nomor_Seri} ${j.Nama_Counterparty} ${j.Tipe}`.toLowerCase().includes(q);
+      });
+
+      const container = document.getElementById('listJurnal');
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm">Belum ada riwayat transaksi.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(j => {
+        const isJual = j.Tipe === 'JUAL';
+        const badge = isJual
+          ? `<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-700">JUAL</span>`
+          : `<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-blue-100 text-blue-700">BELI</span>`;
+        const laba = Number(j.Laba_Rugi || 0);
+
+        return `
+          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm text-xs space-y-1.5">
+            <div class="flex justify-between items-center">
+              <div class="flex items-center gap-2">
+                ${badge}
+                <span class="font-bold text-slate-800 text-sm">${j.Merk} ${j.Gramasi} gr</span>
+              </div>
+              <span class="text-slate-400">${j.Tanggal}</span>
+            </div>
+            <p class="font-mono text-slate-500">SN: ${j.Nomor_Seri || '-'} • ${j.Nama_Counterparty || '-'}</p>
+            <div class="flex justify-between items-center pt-2 border-t border-slate-100">
+              <div>
+                <span class="text-slate-400">Nilai: </span>
+                <strong class="text-slate-800">${fmtRp(j.Harga_Transaksi)}</strong>
+                ${isJual ? `<span class="ml-2 font-bold ${laba >= 0 ? 'text-emerald-600' : 'text-rose-600'}">(${fmtRp(laba, true)})</span>` : ''}
+              </div>
+              ${isJual ? `<button onclick='copyNotaWA(${JSON.stringify(j).replace(/'/g, "&apos;")})' class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium flex items-center gap-1"><i data-lucide="copy" class="w-3 h-3"></i> Nota WA</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    // ==================== ACTIONS & FORMS ====================
+    async function submitTambahEmas(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSubmitTambah');
+      btn.disabled = true;
+
+      try {
+        const payload = {
+          kategori: document.getElementById('inKategori').value,
+          tglBeli: document.getElementById('inTglBeli').value,
+          merk: document.getElementById('inMerk').value,
+          gramasi: document.getElementById('inGramasi').value,
+          nomorSeri: document.getElementById('inNomorSeri').value,
+          hargaBeli: document.getElementById('inHargaBeli').value,
+          tahunCetak: document.getElementById('inTahunCetak').value,
+          kondisiKemasan: document.getElementById('inKondisi').value,
+          sumberBeli: document.getElementById('inSumberBeli').value,
+          catatan: document.getElementById('inCatatan').value,
+          fotoEmasBase64: fotoEmasBase64,
+          fotoNotaBase64: fotoNotaBase64
+        };
+
+        await callApi('addItem', payload);
+        showToast('Emas berhasil disimpan ke inventaris!');
+        document.getElementById('formTambah').reset();
+        document.getElementById('inTglBeli').value = new Date().toISOString().split('T')[0];
+        fotoEmasBase64 = ''; fotoNotaBase64 = '';
+        document.getElementById('previewEmas').classList.add('hidden');
+        document.getElementById('previewNota').classList.add('hidden');
+        await loadData();
+        switchTab('stok');
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function submitHarga(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSubmitHarga');
+      btn.disabled = true;
+      try {
+        await callApi('upsertHarga', {
+          merk: document.getElementById('hMerk').value,
+          gramasi: document.getElementById('hGramasi').value,
+          hargaBuyback: document.getElementById('hBuyback').value,
+          hargaJualPasar: document.getElementById('hJualPasar').value
+        });
+        showToast('Master harga berhasil diperbarui!');
+        document.getElementById('formHarga').reset();
+        await loadData();
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function fillFormHarga(merk, gram, buyback, jual) {
+      document.getElementById('hMerk').value = merk;
+      document.getElementById('hGramasi').value = gram;
+      document.getElementById('hBuyback').value = buyback;
+      document.getElementById('hJualPasar').value = jual;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ==================== MODAL JUAL & KALKULATOR ====================
+    function openModalJual(idItem) {
+      const item = appData.inventaris.find(i => i.ID_Item === idItem);
+      if (!item) return;
+
+      document.getElementById('jualIdItem').value = item.ID_Item;
+      document.getElementById('jualModalNum').value = item.Harga_Beli;
+      document.getElementById('jualJudulItem').textContent = `${item.Merk} ${item.Gramasi} gr`;
+      document.getElementById('jualSeriItem').textContent = `SN: ${item.Nomor_Seri || '-'}`;
+      document.getElementById('jualModalRef').textContent = fmtRp(item.Harga_Beli, false, true);
+      document.getElementById('jualBuybackRef').textContent = fmtRp(item.Harga_Buyback_Saat_Ini, false, true);
+      document.getElementById('jualPasarRef').textContent = fmtRp(item.Harga_Jual_Pasar_Saat_Ini, false, true);
+
+      // Default isi harga jual dengan harga jual pasar atau buyback
+      const defaultJual = item.Harga_Jual_Pasar_Saat_Ini || item.Harga_Buyback_Saat_Ini || item.Harga_Beli;
+      document.getElementById('jualHargaInput').value = defaultJual;
+      hitungMarginJual();
+
+      document.getElementById('modalJual').classList.remove('hidden');
+    }
+
+    function hitungMarginJual() {
+      const modal = Number(document.getElementById('jualModalNum').value || 0);
+      const jual = Number(document.getElementById('jualHargaInput').value || 0);
+      const selisih = jual - modal;
+      const persen = modal > 0 ? ((selisih / modal) * 100).toFixed(2) : 0;
+      const el = document.getElementById('marginPreview');
+      if (selisih >= 0) {
+        el.className = 'mt-1.5 text-xs font-bold text-emerald-600';
+        el.textContent = `Estimasi Laba: +Rp ${selisih.toLocaleString('id-ID')} (+${persen}%)`;
+      } else {
+        el.className = 'mt-1.5 text-xs font-bold text-rose-600';
+        el.textContent = `Estimasi Rugi: -Rp ${Math.abs(selisih).toLocaleString('id-ID')} (${persen}%)`;
+      }
+    }
+
+    async function submitJual(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSubmitJual');
+      btn.disabled = true;
+      try {
+        const res = await callApi('sellItem', {
+          idItem: document.getElementById('jualIdItem').value,
+          hargaJual: document.getElementById('jualHargaInput').value,
+          tglJual: document.getElementById('jualTgl').value,
+          metodeBayar: document.getElementById('jualMetode').value,
+          namaPembeli: document.getElementById('jualPembeli').value,
+          catatan: document.getElementById('jualCatatan').value
+        });
+        closeModal('modalJual');
+        showToast('Penjualan berhasil dicatat!');
+        await loadData();
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // ==================== KOMPRESI FOTO & SCANNER ====================
+    function handleImageUpload(event, type) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const MAX_WIDTH = 900;
+          let width = img.width;
+          let height = img.height;
+          if (width > MAX_WIDTH) {
+            height *= MAX_WIDTH / width;
+            width = MAX_WIDTH;
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          const compressed = canvas.toDataURL('image/jpeg', 0.72);
+
+          if (type === 'emas') {
+            fotoEmasBase64 = compressed;
+            const prev = document.getElementById('previewEmas');
+            prev.src = compressed;
+            prev.classList.remove('hidden');
+          } else {
+            fotoNotaBase64 = compressed;
+            const prev = document.getElementById('previewNota');
+            prev.src = compressed;
+            prev.classList.remove('hidden');
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function openScanner(targetInputId) {
+      scannerTargetId = targetInputId;
+      document.getElementById('modalScanner').classList.remove('hidden');
+      html5QrCode = new Html5Qrcode("qr-reader");
+      html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 240, height: 140 } },
+        (decodedText) => {
+          document.getElementById(scannerTargetId).value = decodedText.trim().toUpperCase();
+          if (scannerTargetId === 'searchJurnal') renderJurnal();
+          showToast('Nomor seri terbaca: ' + decodedText);
+          closeScanner();
+        },
+        () => {}
+      ).catch(err => {
+        showToast('Kamera tidak dapat diakses: ' + err, true);
+        closeScanner();
+      });
+    }
+
+    function closeScanner() {
+      document.getElementById('modalScanner').classList.add('hidden');
+      if (html5QrCode) {
+        html5QrCode.stop().then(() => html5QrCode.clear()).catch(() => {});
+        html5QrCode = null;
+      }
+    }
+
+    // ==================== WHATSAPP COPY HELPERS ====================
+    function copyKatalogWA() {
+      const ready = (appData.inventaris || []).filter(i => i.Status === 'TERSEDIA');
+      if (ready.length === 0) return showToast('Tidak ada stok tersedia.', true);
+
+      let text = `*READY STOK EMAS BATANGAN*\n`;
+      text += `Update: ${new Date().toLocaleDateString('id-ID')}\n\n`;
+      ready.forEach((item, idx) => {
+        const harga = item.Harga_Jual_Pasar_Saat_Ini > 0
+          ? 'Rp ' + Number(item.Harga_Jual_Pasar_Saat_Ini).toLocaleString('id-ID')
+          : 'Tanya Harga';
+        text += `${idx + 1}. *${item.Merk} ${item.Gramasi} gr* (${item.Tahun_Cetak || 'Ready'}) — ${harga}\n`;
+      });
+      text += `\nMinat atau tanya detail? Silakan balas pesan ini.`;
+
+      navigator.clipboard.writeText(text).then(() => showToast('Katalog stok disalin! Siap paste ke WA.'));
+    }
+
+    function copyNotaWA(trx) {
+      const text = `*NOTA TRANSAKSI EMAS*\n`
+        + `No: ${trx.ID_Trx}\n`
+        + `Tanggal: ${trx.Tanggal}\n`
+        + `Pembeli: ${trx.Nama_Counterparty || '-'}\n`
+        + `-------------------------\n`
+        + `Item: *${trx.Merk} ${trx.Gramasi} gr*\n`
+        + `No. Seri: ${trx.Nomor_Seri || '-'}\n`
+        + `Harga: *Rp ${Number(trx.Harga_Transaksi).toLocaleString('id-ID')}*\n`
+        + `Metode: ${trx.Metode_Bayar}\n`
+        + `-------------------------\n`
+        + `Terima kasih atas kepercayaannya.`;
+      navigator.clipboard.writeText(text).then(() => showToast('Nota transaksi disalin ke clipboard!'));
+    }
+
+    // ==================== UI UTILITIES ====================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-section').forEach(el => el.classList.add('hidden'));
+      document.getElementById('tab-' + tabName).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.classList.toggle('text-amber-600', active);
+        btn.classList.toggle('text-slate-500', !active);
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function togglePrivacy() {
+      isPrivacyMode = !isPrivacyMode;
+      const btn = document.getElementById('btnPrivacy');
+      btn.innerHTML = `<i data-lucide="${isPrivacyMode ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>`;
+      lucide.createIcons();
+      renderSummary();
+      renderInventaris();
+      renderJurnal();
+      showToast(isPrivacyMode ? 'Mode Privasi AKTIF (Nominal disembunyikan)' : 'Mode Privasi NONAKTIF');
+    }
+
+    function fmtRp(num, showSign = false, bypassPrivacy = false) {
+      if (isPrivacyMode && !bypassPrivacy) return 'Rp •••••••';
+      const val = Number(num || 0);
+      const sign = showSign && val > 0 ? '+' : (val < 0 ? '-' : '');
+      return `${sign}Rp ${Math.abs(val).toLocaleString('id-ID')}`;
+    }
+
+    function openFoto(url) {
+      document.getElementById('modalFotoImg').src = url;
+      document.getElementById('modalFoto').classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function setLoading(show) {
+      document.getElementById('loadingBar').classList.toggle('hidden', !show);
+    }
+
+    function showToast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl text-white text-xs font-medium shadow-lg ${isError ? 'bg-rose-600' : 'bg-slate-900'}`;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3200);
+    }
+  </script>
+</body>
+</html>
